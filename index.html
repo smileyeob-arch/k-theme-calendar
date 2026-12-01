@@ -61,11 +61,11 @@ button{font:inherit;cursor:pointer;color:var(--text)}.control{padding:10px 13px;
 "use strict";
 var data={days:{},weeks:{}};var nowParts=new Intl.DateTimeFormat("en-US",{timeZone:"Asia/Seoul",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
 function kst(part){return Number(nowParts.find(function(v){return v.type===part}).value)}
-var today=new Date(kst("year"),kst("month")-1,kst("day"));var viewing=new Date(today.getFullYear(),today.getMonth(),1);var chosen=ymd(today);
+var today=new Date(kst("year"),kst("month")-1,kst("day"));var viewing=new Date(today.getFullYear(),today.getMonth(),1);var chosen=ymd(today);var searchFocus=null;
 var nodes={month:document.getElementById("month"),days:document.getElementById("days"),title:document.getElementById("detail-title"),meta:document.getElementById("detail-meta"),body:document.getElementById("detail-body"),coverage:document.getElementById("coverage"),status:document.getElementById("status")};
 function ymd(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 function el(tag,cls,text){var a=document.createElement(tag);if(cls)a.className=cls;if(text!==undefined)a.textContent=String(text);return a}
-function change(n){viewing=new Date(viewing.getFullYear(),viewing.getMonth()+n,1);chosen=ymd(viewing);render()}
+function change(n){searchFocus=null;viewing=new Date(viewing.getFullYear(),viewing.getMonth()+n,1);chosen=ymd(viewing);render()}
 function percent(x){if(x===null||x===undefined||!Number.isFinite(Number(x)))return "—";var v=Number(x);return (v>0?"+":"")+v.toFixed(2)+"%"}
 function trade(value,unit){if(value===null||value===undefined||!Number.isFinite(Number(value)))return "미수집";
  var v=Number(value),sign=v<0?"-":"";v=Math.abs(v);
@@ -82,7 +82,7 @@ function render(){
  if(sat && week && week.theme){button.appendChild(el("div","small-label","🏆 주간 1위"));var w=el("div","entry");w.appendChild(el("span","name",week.theme));w.appendChild(el("span","gain",(week.score>0?"+":"")+Number(week.score).toFixed(2)+"p 합산"));w.appendChild(el("span","small",week.stock||"종목 정보 없음"));button.appendChild(w)}
  else if(day && Array.isArray(day.themes) && day.themes.length && date.getDay()!==0 && !sat){day.themes.slice(0,2).forEach(function(t){var e=el("div","entry");e.appendChild(el("span","name",t.name));e.appendChild(el("span","gain",percent(t.rate_pct)));button.appendChild(e)})}
  else if(!sat){button.appendChild(el("span","nothing",day?"상승 테마 없음":""))}
- button.addEventListener("click",function(k){return function(){chosen=k;render()}}(key));nodes.days.appendChild(button)
+ button.addEventListener("click",function(k){return function(){searchFocus=null;chosen=k;render()}}(key));nodes.days.appendChild(button)
  }
  showDetails(chosen)
 }
@@ -95,6 +95,15 @@ function showDetails(key){
  if(!day||!Array.isArray(day.themes)||!day.themes.length){nodes.meta.textContent="해당 날짜에 저장된 테마 자료가 없습니다.";nodes.body.appendChild(el("p","no-data","미수집 날짜입니다. 과거 순위를 추측해 채우지 않습니다."));return}
  nodes.meta.textContent="기록된 테마 "+day.themes.length+"개 · "+(day.source||"수집 파일");
  if(day.note)nodes.body.appendChild(el("p","notice",day.note));
+ if(searchFocus && searchFocus.day===key){
+  var filtered=day.themes.filter(function(t){return t&&t.name===searchFocus.theme});
+  if(filtered.length){
+   nodes.body.appendChild(el("p","notice","검색 결과: "+searchFocus.theme+" · 해당 테마 기록을 우선 표시 중"));
+   var full=el("button","control","이 날짜 전체 테마 보기");
+   full.type="button";full.addEventListener("click",function(){searchFocus=null;showDetails(key)});
+   nodes.body.appendChild(full);renderRows(filtered,"daily");return
+  }
+ }
  renderRows(day.themes,"daily")
 }
 function renderRows(rows,kind){
@@ -146,7 +155,8 @@ function searchBounds(period){
  var from=ymd(start);
  return {start:from<first?first:from,end:latest}
 }
-function jumpToDay(day){
+function jumpToDay(day,themeName){
+ searchFocus={day:day,theme:themeName};
  viewing=new Date(Number(day.slice(0,4)),Number(day.slice(5,7))-1,1);
  chosen=day;render();
  var target=document.querySelector(".day.selected");
@@ -188,7 +198,7 @@ function doSearch(){
    "주도종목: "+(leaders.length?leaders.join(" · "):"기록 없음");
   info.appendChild(el("span","search-secondary",desc));b.appendChild(info);
   b.appendChild(el("span","search-rate",percent(h.theme.rate_pct)));
-  b.addEventListener("click",function(){jumpToDay(h.date)});
+  b.addEventListener("click",function(){jumpToDay(h.date,h.theme.name)});
   searchNodes.results.appendChild(b)
  })
 }
@@ -198,7 +208,7 @@ searchNodes.period.addEventListener("change",function(){if(searchNodes.query.val
 
 document.getElementById("prev").addEventListener("click",function(){change(-1)});
 document.getElementById("next").addEventListener("click",function(){change(1)});
-document.getElementById("today").addEventListener("click",function(){viewing=new Date(today.getFullYear(),today.getMonth(),1);chosen=ymd(today);render()});
+document.getElementById("today").addEventListener("click",function(){searchFocus=null;viewing=new Date(today.getFullYear(),today.getMonth(),1);chosen=ymd(today);render()});
 fetch("./data/history.json?ts="+Date.now(),{cache:"no-store"}).then(function(r){if(!r.ok)throw Error("HTTP "+r.status);return r.json()}).then(function(json){
  data.days=json&&json.days||{};data.weeks=json&&json.weeks||{};nodes.status.textContent=Object.keys(data.days).length+"일 저장됨";render()
 }).catch(function(err){nodes.status.textContent="데이터 로드 실패";document.getElementById("error").textContent="JSON 파일을 읽지 못했습니다: "+err.message+" / 로컬 실행은 python -m http.server 8000을 사용하세요.";render()});
