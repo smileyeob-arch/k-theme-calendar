@@ -14,12 +14,39 @@ button{font:inherit;cursor:pointer;color:var(--text)}.control{padding:10px 13px;
 .day,.blank{min-width:0;min-height:118px;border:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:transparent;text-align:left;padding:9px;display:flex;flex-direction:column;gap:6px}.day:nth-child(7n){border-right:0}.day:hover,.day:focus-visible{background:#273c5a;outline:1px solid var(--a);outline-offset:-2px}.day.selected{background:#283f60;box-shadow:inset 0 0 0 2px var(--a)}.day.sat{background:var(--sat)}.day.sat.selected{background:#29456c}.day.empty{color:#7b8ca3}.day .number{font-weight:700;font-size:13px}.day .number.sunday{color:#f28e98}.day .number.saturday{color:#9bc4ff}.entry{display:flex;flex-direction:column;line-height:1.35;gap:2px;min-width:0}.entry .name{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:12px}.entry .gain{color:var(--up);font-size:12px;font-weight:750}.entry .small{color:#b8d5fa;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.day .nothing{font-size:11px;color:#70839c}
 .legend{padding:13px 20px;color:var(--sub);font-size:12px}.small-label{color:#91bbfa;font-size:11px;font-weight:700;letter-spacing:.03em}.details{margin-top:16px;padding:22px}.details-header{display:flex;align-items:start;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:16px}.details h2{font-size:20px}.muted{color:var(--sub);font-size:12px}.tag{display:inline-block;border:1px solid #486a95;border-radius:999px;color:#b9d6ff;padding:4px 9px;font-size:11px}.notice{background:#1d2a3f;border-radius:9px;padding:10px 12px;color:#c4d2e6;font-size:12px;margin:12px 0}.table-wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:600px}th,td{text-align:left;padding:13px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-weight:600;color:var(--sub);font-size:12px}td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}td strong{font-size:14px}.stocks{color:var(--sub);font-size:12px;margin-top:4px}.up{color:var(--up);font-weight:700}.down{color:var(--down);font-weight:700}.no-data{padding:46px 14px;text-align:center;color:var(--sub)}.empty-state{margin:12px 0 0;color:#d0bda2}.stat{font-size:12px;color:var(--sub)}
 @media(max-width:720px){main{padding:16px 9px}.day,.blank{padding:6px 4px;min-height:89px;gap:5px}.entry .name{font-size:10px}.entry .gain{font-size:11px}.entry .small{font-size:9px}.day .number{font-size:12px}.calendar-header{padding:12px}.details{padding:16px 12px}.legend{padding:10px}.days .entry:nth-of-type(3){display:none}}
+
+/* Historical theme/stock search - reads existing history.json only */
+.search-panel{padding:20px;margin-bottom:16px}.search-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}.search-head h2{font-size:20px}
+.search-controls{display:grid;grid-template-columns:minmax(180px,2.5fr) minmax(125px,1fr) minmax(110px,1fr) auto;gap:9px}
+.search-controls input,.search-controls select{min-width:0;width:100%;border-radius:10px;border:1px solid #405572;background:#20314a;color:var(--text);padding:11px 12px;font:inherit}
+.search-controls input:focus-visible,.search-controls select:focus-visible{outline:2px solid #79aaff;outline-offset:1px}
+.search-action{background:#3672b2;border-color:#6ba6f3;font-weight:700;white-space:nowrap}
+.search-meta{margin:12px 0 9px;color:var(--sub);font-size:12px}.search-results{display:grid;gap:7px;max-height:490px;overflow:auto}
+.search-hit{border:1px solid #314967;border-radius:11px;background:#1a2b44;color:var(--text);padding:11px 13px;text-align:left;display:grid;grid-template-columns:108px 1fr auto;align-items:center;gap:10px;width:100%}
+.search-hit:hover,.search-hit:focus-visible{background:#293f62;border-color:#8abaff;outline:none}
+.search-date{color:#9fcaff;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}.search-info{display:flex;flex-direction:column;min-width:0;gap:2px}
+.search-theme{font-weight:700;overflow-wrap:anywhere}.search-secondary{font-size:12px;color:var(--sub);overflow-wrap:anywhere}
+.search-rate{white-space:nowrap;color:var(--up);font-weight:750;font-variant-numeric:tabular-nums}
+.search-empty{color:var(--sub);font-size:13px;padding:17px 10px;background:#1b293e;border-radius:9px}
+@media(max-width:720px){.search-panel{padding:14px}.search-controls{grid-template-columns:1fr 1fr}.search-controls input{grid-column:1/-1}.search-action{grid-column:1/-1}.search-hit{grid-template-columns:87px 1fr;gap:5px 9px;padding:10px}.search-rate{grid-column:2}.search-head h2{font-size:18px}}
+
 </style>
 </head>
 <body>
 <main>
 <header><div><h1>K 상승테마 캘린더</h1><p class="subtitle">일별 상승률 · 테마 거래대금 · 금요일까지의 주간 강세 → 토요일 요약</p></div><div class="top-actions"><span id="status" class="stat">저장 기록 불러오는 중</span><button class="control" id="today">이번 달</button></div></header>
 <nav style="display:flex;flex-wrap:wrap;gap:10px;margin:0 0 16px" aria-label="대시보드 메뉴"><a href="./index.html" aria-current="page" style="display:inline-block;background:#3164a0;border:1px solid #83b8ff;padding:10px 14px;border-radius:10px;color:#fff;text-decoration:none;font-weight:700">상승테마 달력</a><a href="./radar.html" style="display:inline-block;background:#233651;border:1px solid #49607f;padding:10px 14px;border-radius:10px;color:#e7f0ff;text-decoration:none;font-weight:700">순환매 레이더</a></nav>
+<section class="panel search-panel" id="theme-search" aria-label="상승테마 기록 검색">
+ <div class="search-head"><h2>🔎 상승테마 기록 검색</h2><span class="muted">GitHub에 저장된 날짜별 테마 기록 검색</span></div>
+ <form id="search-form" class="search-controls" role="search">
+  <input id="search-query" type="search" placeholder="예: 반도체 기판, 광통신, SK하이닉스" aria-label="테마 또는 종목 검색어" autocomplete="off" required>
+  <select id="search-mode" aria-label="검색 구분"><option value="theme">테마명</option><option value="stock">종목명</option></select>
+  <select id="search-period" aria-label="검색 기간"><option value="3m">최근 3개월</option><option value="6m">최근 6개월</option><option value="1y" selected>최근 1년</option><option value="all">전체 기간</option></select>
+  <button class="control search-action" type="submit">검색</button>
+ </form>
+ <p id="search-meta" class="search-meta">검색어를 입력하면 테마가 기록된 날짜를 찾아줘. 날짜를 누르면 달력 상세 화면으로 이동해.</p>
+ <div id="search-results" class="search-results" aria-live="polite"></div>
+</section>
 <section class="panel" aria-label="테마 달력">
  <div class="calendar-header"><h2 id="month"></h2><div class="top-actions"><button class="control" id="prev" aria-label="이전 달">◀</button><button class="control" id="next" aria-label="다음 달">▶</button></div></div>
  <div class="weekdays"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>
@@ -84,6 +111,91 @@ function renderRows(rows,kind){
  if(kind==="daily")nodes.body.appendChild(el("p","notice","거래대금은 구성종목 중 수집된 종목의 부분합일 수 있습니다. 하나의 종목이 여러 테마에 중복 포함될 수 있으며, 단위가 검증되지 않은 값은 원문 그대로 표시합니다."));
  else nodes.body.appendChild(el("p","notice","주간 상승률은 관측된 일별 테마 상승률 합산 점수입니다. 실제 기간 누적수익률이 아니며, 데이터 누락일에는 순위가 바뀔 수 있습니다."))
 }
+
+/* Theme and stock search: only previously recorded observations; never infer missing dates. */
+var searchNodes={
+ form:document.getElementById("search-form"),query:document.getElementById("search-query"),
+ mode:document.getElementById("search-mode"),period:document.getElementById("search-period"),
+ meta:document.getElementById("search-meta"),results:document.getElementById("search-results")
+};
+function safeStockName(s){return String(s&& (s.name||s.stk_nm)||"").trim()}
+function matchedStocks(theme,term){
+ var out=[],seen=new Set();
+ function add(source,label){
+  (Array.isArray(source)?source:[]).forEach(function(stock){
+   var nm=safeStockName(stock);
+   if(!nm||!nm.toLocaleLowerCase("ko").includes(term))return;
+   var key=String(stock.code||stock.stk_cd||nm);
+   if(seen.has(key))return;
+   seen.add(key);out.push({name:nm,label:label})
+  })
+ }
+ add(theme.stocks,"주도종목");add(theme.members,"구성종목");
+ return out
+}
+function searchBounds(period){
+ var dates=Object.keys(data.days||{}).filter(function(d){return /^\d{4}-\d{2}-\d{2}$/.test(d)}).sort();
+ if(!dates.length)return null;
+ var latest=dates[dates.length-1],first=dates[0],end=new Date(Number(latest.slice(0,4)),Number(latest.slice(5,7))-1,Number(latest.slice(8,10)));
+ if(period==="all")return {start:first,end:latest};
+ var start=new Date(end.getFullYear(),end.getMonth(),end.getDate());
+ if(period==="3m")start.setMonth(start.getMonth()-3);
+ else if(period==="6m")start.setMonth(start.getMonth()-6);
+ else start.setFullYear(start.getFullYear()-1);
+ // Include first known record only; search doesn't imply observation on unsaved dates.
+ var from=ymd(start);
+ return {start:from<first?first:from,end:latest}
+}
+function jumpToDay(day){
+ viewing=new Date(Number(day.slice(0,4)),Number(day.slice(5,7))-1,1);
+ chosen=day;render();
+ var target=document.querySelector(".day.selected");
+ (target||document.querySelector(".details")).scrollIntoView({behavior:"smooth",block:"center"});
+ // Preserve the full daily row list when a result theme is below calendar's top 10.
+}
+function doSearch(){
+ var term=searchNodes.query.value.trim().toLocaleLowerCase("ko");
+ var mode=searchNodes.mode.value,period=searchNodes.period.value;
+ searchNodes.results.replaceChildren();
+ if(!term){searchNodes.meta.textContent="검색어를 입력해 줘.";return}
+ var bounds=searchBounds(period);
+ if(!bounds){searchNodes.meta.textContent="검색할 기록이 없어. 데이터 로딩 상태를 확인해 줘.";return}
+ var hits=[],seenDates=new Set();
+ Object.keys(data.days||{}).sort().reverse().forEach(function(day){
+  if(day<bounds.start||day>bounds.end)return;
+  var record=data.days[day];
+  (Array.isArray(record&&record.themes)?record.themes:[]).forEach(function(t){
+   if(!t||!t.name)return;
+   var matched=mode==="theme"?String(t.name).toLocaleLowerCase("ko").includes(term):false;
+   var stocks=mode==="stock"?matchedStocks(t,term):[];
+   if(!matched&&!stocks.length)return;
+   var key=day+"|"+String(t.name);
+   if(seenDates.has(key))return;
+   seenDates.add(key);
+   hits.push({date:day,theme:t,stocks:stocks})
+  })
+ });
+ var days=new Set(hits.map(function(x){return x.date}));
+ searchNodes.meta.textContent="결과 "+hits.length+"건 · 등장 "+days.size+"일 · "+bounds.start+" ~ "+bounds.end+
+  " (저장된 일별 테마 기록만 검색, 기준일 "+bounds.end+")";
+ if(!hits.length){searchNodes.results.appendChild(el("p","search-empty","일치하는 기록이 없어. 미수집 날짜나 저장되지 않은 테마는 검색 결과에 포함되지 않아."));return}
+ hits.forEach(function(h){
+  var b=el("button","search-hit");b.type="button";b.setAttribute("aria-label",h.date+" "+h.theme.name+" 달력 상세보기");
+  b.appendChild(el("span","search-date",h.date));
+  var info=el("span","search-info");info.appendChild(el("span","search-theme",h.theme.name));
+  var leaders=(Array.isArray(h.theme.stocks)?h.theme.stocks:[]).slice(0,3).map(safeStockName).filter(Boolean);
+  var desc=mode==="stock"?"일치 종목: "+h.stocks.map(function(x){return x.name+" ("+x.label+")"}).join(", "):
+   "주도종목: "+(leaders.length?leaders.join(" · "):"기록 없음");
+  info.appendChild(el("span","search-secondary",desc));b.appendChild(info);
+  b.appendChild(el("span","search-rate",percent(h.theme.rate_pct)));
+  b.addEventListener("click",function(){jumpToDay(h.date)});
+  searchNodes.results.appendChild(b)
+ })
+}
+searchNodes.form.addEventListener("submit",function(event){event.preventDefault();doSearch()});
+searchNodes.mode.addEventListener("change",function(){if(searchNodes.query.value.trim())doSearch()});
+searchNodes.period.addEventListener("change",function(){if(searchNodes.query.value.trim())doSearch()});
+
 document.getElementById("prev").addEventListener("click",function(){change(-1)});
 document.getElementById("next").addEventListener("click",function(){change(1)});
 document.getElementById("today").addEventListener("click",function(){viewing=new Date(today.getFullYear(),today.getMonth(),1);chosen=ymd(today);render()});
