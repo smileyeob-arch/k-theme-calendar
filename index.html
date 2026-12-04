@@ -30,6 +30,25 @@ button{font:inherit;cursor:pointer;color:var(--text)}.control{padding:10px 13px;
 .search-empty{color:var(--sub);font-size:13px;padding:17px 10px;background:#1b293e;border-radius:9px}
 @media(max-width:720px){.search-panel{padding:14px}.search-controls{grid-template-columns:1fr 1fr}.search-controls input{grid-column:1/-1}.search-action{grid-column:1/-1}.search-hit{grid-template-columns:87px 1fr;gap:5px 9px;padding:10px}.search-rate{grid-column:2}.search-head h2{font-size:18px}}
 
+
+/* KOSPI200 futures/options expiry calendar */
+.expiry-settings{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:9px;padding:11px 20px;border-top:1px solid var(--line);background:#18253a}
+.expiry-key{display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--sub)}
+.expiry-dot{height:9px;width:9px;border-radius:3px;display:inline-block;margin-right:5px;background:#79aaff}
+.expiry-dot.quarter{background:#f37f8d}
+.expiry-switch{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--sub);cursor:pointer}
+.expiry-switch input{accent-color:#80b2ff;width:15px;height:15px}
+.day.expiry-month{box-shadow:inset 0 0 0 1px #659be3}
+.day.expiry-quarter{box-shadow:inset 0 0 0 1.5px #df7887;background:#352335}
+.day.selected.expiry-quarter{box-shadow:inset 0 0 0 2px #f2a0a6}
+.expiry-pill{font-size:10px;line-height:1.25;font-weight:750;border-radius:6px;padding:4px 5px;max-width:100%;overflow-wrap:anywhere}
+.expiry-pill.month{color:#d1e4ff;background:#244872;border:1px solid #5481bd}
+.expiry-pill.quarter{color:#ffe3e6;background:#673145;border:1px solid #dc8193}
+.expiry-pill.weekly{color:#c7d5e8;background:#273e56;border:1px solid #4a6786;font-weight:600}
+.expiry-detail{margin:0 0 12px;padding:12px 14px;background:#1a304c;border-left:3px solid #76aaff;border-radius:8px;font-size:13px}
+.expiry-detail.quarter{background:#38263a;border-color:#e58090}
+.expiry-disclaimer{font-size:11px;color:var(--sub);padding:0 20px 14px}
+@media(max-width:720px){.expiry-settings{padding:10px 12px}.expiry-pill{font-size:9px;padding:3px 2px}.day.expiry-quarter{background:#362536}}
 </style>
 </head>
 <body>
@@ -51,6 +70,11 @@ button{font:inherit;cursor:pointer;color:var(--text)}.control{padding:10px 13px;
  <div class="calendar-header"><h2 id="month"></h2><div class="top-actions"><button class="control" id="prev" aria-label="이전 달">◀</button><button class="control" id="next" aria-label="다음 달">▶</button></div></div>
  <div class="weekdays"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>
  <div class="days" id="days"></div>
+ <div class="expiry-settings">
+ <div class="expiry-key"><span><i class="expiry-dot"></i> 월간 옵션만기</span><span><i class="expiry-dot quarter"></i> 선물·옵션 동시만기</span></div>
+ <label class="expiry-switch"><input type="checkbox" id="show-weekly-expiry"> 위클리 옵션 표시</label>
+ </div>
+ <div class="expiry-disclaimer">코스피200 기준 · 매월 둘째 목요일을 원칙으로 자동 계산합니다. 공휴일·거래소 휴장일 변경 시 실제 최종거래일과 다를 수 있으니 KRX 일정을 확인해 주세요. 위클리는 휴장일 미조정 예정일입니다.</div>
  <div class="legend">월~금: 상승테마 상위 2개 · 상승률(%) / 토요일: 주간 상승률 합산 1위와 주도종목. 자료 없는 날은 비워둡니다.</div>
 </section>
 <section class="panel details" aria-live="polite" aria-label="선택한 날짜 상세보기"><div class="details-header"><div><h2 id="detail-title">날짜를 선택하세요</h2><p id="detail-meta" class="muted"></p></div><span class="tag" id="coverage">원본 데이터 확인</span></div><div id="detail-body" class="no-data">상세 기록을 불러오는 중입니다.</div></section>
@@ -72,13 +96,49 @@ function trade(value,unit){if(value===null||value===undefined||!Number.isFinite(
  if(unit==="백만원"){var uk=v/100;if(uk>=10000)return sign+(uk/10000).toFixed(2)+"조 원";return sign+uk.toLocaleString("ko-KR",{maximumFractionDigits:1})+"억 원"}
  if(unit==="원"){if(v>=1e12)return sign+(v/1e12).toFixed(2)+"조 원";if(v>=1e8)return sign+(v/1e8).toLocaleString("ko-KR",{maximumFractionDigits:1})+"억 원";return sign+v.toLocaleString("ko-KR")+"원"}
  return sign+v.toLocaleString("ko-KR")+" (원문 · 단위 미확인)"}
+
+/* KOSPI200 monthly and quarterly derivatives: regular second-Thursday rule.
+   This app has no KRX holiday API. Dates are rule-based estimates; show this caveat. */
+var showWeeklyExpiry=false;
+function secondThursday(year,monthIndex){
+ var firstWeekday=new Date(year,monthIndex,1).getDay();
+ var firstThursday=1+(4-firstWeekday+7)%7;
+ return firstThursday+7
+}
+function expiryFor(day){
+ var year=day.getFullYear(),month=day.getMonth(),date=day.getDate(),dow=day.getDay();
+ if(dow!==4&&dow!==1)return null;
+ var second=secondThursday(year,month),regular=(dow===4&&date===second);
+ if(regular){
+  var quarterly=[2,5,8,11].includes(month);
+  return {type:quarterly?"quarter":"month",title:quarterly?"코스피200 선물·옵션 동시만기":"코스피200 월간 옵션만기",
+    short:quarterly?"선물·옵션 동시만기":"옵션 만기",estimated:true}
+ }
+ if(showWeeklyExpiry && (dow===1||dow===4)){
+  // Thursday weekly option is replaced by the monthly contract on the second Thursday.
+  // Monday weeklies follow their own weekly expiry cadence.
+  return {type:"weekly",title:"코스피200 위클리 옵션 만기("+ (dow===1?"월":"목") +")",short:"위클리 옵션",estimated:true}
+ }
+ return null
+}
+function expiryDetails(node,day){
+ var event=expiryFor(day);
+ if(!event)return;
+ var e=el("div","expiry-detail"+(event.type==="quarter"?" quarter":""));
+ e.appendChild(el("strong","",event.title+" · "+ymd(day)+" (예정)"));
+ e.appendChild(el("p","muted","통상 만기일 규칙으로 계산된 날짜입니다. 실제 최종거래일은 휴장일 및 KRX 공지에 따라 조정될 수 있습니다."));
+ node.appendChild(e)
+}
+
 function render(){
  nodes.month.textContent=viewing.getFullYear()+"년 "+(viewing.getMonth()+1)+"월";
  nodes.days.replaceChildren();
  var first=new Date(viewing.getFullYear(),viewing.getMonth(),1);var count=new Date(viewing.getFullYear(),viewing.getMonth()+1,0).getDate();var offset=first.getDay();var total=Math.ceil((offset+count)/7)*7;
  for(var i=0;i<total;i++){var d=i-offset+1;if(d<1||d>count){nodes.days.appendChild(el("div","blank"));continue}
  var date=new Date(viewing.getFullYear(),viewing.getMonth(),d),key=ymd(date),sat=date.getDay()===6,day=data.days[key],week=data.weeks[key];
- var button=el("button","day"+(sat?" sat":"")+(chosen===key?" selected":"")+(day||week?"":" empty"));button.type="button";button.setAttribute("aria-label",key+" 기록 보기");button.appendChild(el("span","number"+(sat?" saturday":date.getDay()===0?" sunday":""),d));
+ var expiry=expiryFor(date);
+ var button=el("button","day"+(sat?" sat":"")+(expiry?" expiry-"+expiry.type:"")+(chosen===key?" selected":"")+(day||week||expiry?"":" empty"));button.type="button";button.setAttribute("aria-label",key+" 기록 보기");button.appendChild(el("span","number"+(sat?" saturday":date.getDay()===0?" sunday":""),d));
+ if(expiry)button.appendChild(el("span","expiry-pill "+expiry.type,expiry.short));
  if(sat && week && week.theme){button.appendChild(el("div","small-label","🏆 주간 1위"));var w=el("div","entry");w.appendChild(el("span","name",week.theme));w.appendChild(el("span","gain",(week.score>0?"+":"")+Number(week.score).toFixed(2)+"p 합산"));w.appendChild(el("span","small",week.stock||"종목 정보 없음"));button.appendChild(w)}
  else if(day && Array.isArray(day.themes) && day.themes.length && date.getDay()!==0 && !sat){day.themes.slice(0,2).forEach(function(t){var e=el("div","entry");e.appendChild(el("span","name",t.name));e.appendChild(el("span","gain",percent(t.rate_pct)));button.appendChild(e)})}
  else if(!sat){button.appendChild(el("span","nothing",day?"상승 테마 없음":""))}
@@ -90,7 +150,7 @@ function showDetails(key){
  var date=new Date(Number(key.slice(0,4)),Number(key.slice(5,7))-1,Number(key.slice(8,10)));
  var sat=date.getDay()===6,weekly=sat?data.weeks[key]:null,day=data.days[key];
  nodes.title.textContent=key+(weekly?" · 주간 강세":" · 일별 상승테마");
- nodes.body.replaceChildren();nodes.coverage.textContent=weekly?"기록된 거래일 기준":day?(day.scope||"수집 기록"):"자료 없음";
+ nodes.body.replaceChildren();expiryDetails(nodes.body,date);nodes.coverage.textContent=weekly?"기록된 거래일 기준":day?(day.scope||"수집 기록"):expiryFor(date)?"파생상품 만기 예정일":"자료 없음";
  if(weekly){nodes.meta.textContent="월~금 기록 "+weekly.days_collected+"일 · 관측된 테마만 비교 · 주간 합산 수익률 점수";if(weekly.note)nodes.body.appendChild(el("p","notice",weekly.note));renderRows(weekly.rankings||[],"weekly");return}
  if(!day||!Array.isArray(day.themes)||!day.themes.length){nodes.meta.textContent="해당 날짜에 저장된 테마 자료가 없습니다.";nodes.body.appendChild(el("p","no-data","미수집 날짜입니다. 과거 순위를 추측해 채우지 않습니다."));return}
  nodes.meta.textContent="기록된 테마 "+day.themes.length+"개 · "+(day.source||"수집 파일");
@@ -206,6 +266,7 @@ searchNodes.form.addEventListener("submit",function(event){event.preventDefault(
 searchNodes.mode.addEventListener("change",function(){if(searchNodes.query.value.trim())doSearch()});
 searchNodes.period.addEventListener("change",function(){if(searchNodes.query.value.trim())doSearch()});
 
+document.getElementById("show-weekly-expiry").addEventListener("change",function(event){showWeeklyExpiry=!!event.target.checked;render()});
 document.getElementById("prev").addEventListener("click",function(){change(-1)});
 document.getElementById("next").addEventListener("click",function(){change(1)});
 document.getElementById("today").addEventListener("click",function(){searchFocus=null;viewing=new Date(today.getFullYear(),today.getMonth(),1);chosen=ymd(today);render()});
