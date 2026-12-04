@@ -115,9 +115,8 @@ function expiryFor(day){
     short:quarterly?"선물·옵션 동시만기":"옵션 만기",estimated:true}
  }
  if(showWeeklyExpiry && (dow===1||dow===4)){
-  // KOSPI200 weekly options are not listed for the second Thursday monthly expiry week.
-  // Monday of the monthly expiry week is likewise not shown as a weekly contract here.
-  if(dow===1 && date+3===second)return null;
+  // Thursday weekly option is replaced by the monthly contract on the second Thursday.
+  // Monday weeklies follow their own weekly expiry cadence.
   return {type:"weekly",title:"코스피200 위클리 옵션 만기("+ (dow===1?"월":"목") +")",short:"위클리 옵션",estimated:true}
  }
  return null
