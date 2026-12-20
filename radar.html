@@ -49,8 +49,9 @@ main{max-width:1240px;margin:auto;padding:24px 16px 48px}h1,h2,h3,p{margin:0}h1{
 <section class="grid" aria-label="집계 통계">
  <div class="metric"><span>과거 관찰 거래일</span><b id="pastDays">—</b></div>
  <div class="metric"><span>최근 30일 기록일</span><b id="recentDays">—</b></div>
- <div class="metric"><span>가격 자료가 확인된 종목</span><b id="priceCount">0</b></div>
+ <div class="metric"><span>기준일 일봉 / 전체 대상</span><b id="priceCount">0</b></div>
 </section>
+<div id="coverage" class="price" role="status"></div>
 <div class="two" style="margin-top:16px">
  <section class="card"><h2>과거 반복 등장 TOP 6</h2><p class="hint">한 날짜에 같은 산업이 몇 번 기록돼도 1회로 집계</p><div id="pie" aria-label="6개 테마 등장 횟수 비율 원그래프" role="img"></div><div id="legend" class="legend"></div></section>
  <section class="card"><h2>순환매 2차 관찰 후보</h2><p class="hint">과거 등장 빈도가 높았고 최근 30일간의 등장 변화를 비교. 아래 항목은 매수 신호가 아님.</p><div id="candidates" class="list" style="margin-top:12px"></div><div id="detail" style="margin-top:16px" class="hint" aria-live="polite">테마를 선택하면 저장된 인포스탁 구성종목을 보여줘.</div></section>
@@ -129,7 +130,7 @@ function result(){
   return {...x,recent:rel?.count||0,leader:leaders[0]||null,leaders,avg:x.rates.length?x.rates.reduce((a,b)=>a+b,0)/x.rates.length:null,originalNames:[...x.original.entries()].sort((a,b)=>b[1]-a[1]).slice(0,5).map(z=>z[0])}
  }).sort((a,b)=>b.count-a.count||(b.avg||0)-(a.avg||0));
  $("pastDays").textContent=hist.dates.length+"일";$("recentDays").textContent=recent.dates.length+"일";
- $("priceCount").textContent=Object.keys(prices.stocks||{}).length+"개";
+ showCoverage();
  $("period").textContent="과거 관찰: "+from+" ~ "+to+" · 최근 비교: "+last30+" ~ "+latest+" · 실제 데이터 마지막 날짜: "+latest;
  $("status").textContent=Object.keys(db.days).length+"일 저장 / "+latest+" 기준";
  pie(entries.slice(0,6));candidates(entries.slice(0,12));table(entries.slice(0,30));if(entries.length)selectTheme(entries[0]);else $("detail").textContent="과거 데이터가 없습니다.";
@@ -176,7 +177,7 @@ function candidates(rows){
   var btn=element("button","candidate");btn.type="button";btn.dataset.name=t.name;var line=element("div","row");
   line.appendChild(element("strong","",(i+1)+". "+t.name));line.appendChild(element("span","tag","과거 "+t.count+"일"));
   btn.appendChild(line);
-  btn.appendChild(element("small","", "최근 30일 "+t.recent+"회 · 과거 주도종목 "+(t.leader?.name||"미수집")+" · 피보 미검증"));
+  btn.appendChild(element("small","", "최근 30일 "+t.recent+"회 · 과거 주도종목 "+(t.leader?.name||"미수집")+" · "+(priceAnalysis(t.leader?.code)?.signal||"일봉 없음")));
   btn.addEventListener("click",()=>selectTheme(t));root.appendChild(btn)
  })
 }
@@ -195,26 +196,41 @@ function table(rows){
  });
  if(!rows.length){var tr=element("tr"),td=element("td","empty","조회 기간 데이터 없음");td.colSpan=6;tr.appendChild(td);root.appendChild(tr)}
 }
+var analyses=new Map();
+function showCoverage(){
+ analyses.clear();
+ let codes=Object.keys(prices.stocks||{}), all=codes.map(priceAnalysis).filter(Boolean),fresh=all.filter(p=>p.asof===anchor);
+ $("priceCount").textContent=fresh.length+" / "+(prices.target_count||codes.length);
+ $("coverage").textContent=prices.error||!prices.stocks?"일봉 파일 로딩 오류":!codes.length?"일봉 미연동 · PC에서 최초 수집 필요":
+ "최근 1년 · 피보 계산 "+fresh.filter(p=>p.f382!=null).length+"개 · 60일 미만 "+fresh.filter(p=>p.count<60).length+"개 · 기준일 자료 없음 "+((prices.target_count||codes.length)-fresh.length)+"개 · 수집 실패/대기 "+(prices.failed||[]).length+"개 · 갱신 "+(prices.updated_at||"시각 미확인");
+}
 function priceAnalysis(code){
+ if(!analyses.has(code))analyses.set(code,analyze(code));
+ return analyses.get(code)
+}
+function analyze(code){
  var arr=prices.stocks?.[code];if(!Array.isArray(arr))return null;
- var days=arr.filter(x=>typeof x.date==="string"&&number(x.close)>0&&number(x.high)>0&&number(x.low)>0).sort((a,b)=>a.date.localeCompare(b.date));
- if(days.length<60)return null;
- var window=days.slice(-120),high=-Infinity,hi=-1;
- window.forEach((x,i)=>{if(x.high>high){high=x.high;hi=i}});
- if(hi<15)return null;
- var lows=window.slice(0,hi+1).map(x=>+x.low);
- var low=Math.min(...lows),lo=lows.indexOf(low);
- if(lo>=hi||high<=low)return null;
- var last=days.at(-1),close=+last.close,ma=days.slice(-20).reduce((a,x)=>a+(+x.close),0)/20;
+ var start=(Number(anchor.slice(0,4))-1)+anchor.slice(4);
+ var days=[...new Map(arr.filter(x=>x&&typeof x.date==="string"&&x.date>start&&x.date<=anchor&&number(x.close)>0).map(x=>[x.date,x])).values()].sort((a,b)=>a.date.localeCompare(b.date));
+ if(!days.length)return null;
+ var last=days.at(-1),close=last.close,ma=days.length>=20?days.slice(-20).reduce((a,x)=>a+x.close,0)/20:null;
+ var base={count:days.length,close,ma,asof:last.date,below:ma!==null&&close<ma};
+ function skip(reason){return {...base,signal:last.date!==anchor?"갱신 대기":reason}}
+ if(last.date!==anchor||days.length<60)return skip(days.length+"일 / 60일 필요");
+ if(days.some(x=>!(number(x.high)>=x.close&&number(x.low)>0&&x.low<=x.close)))return skip("고저가 누락");
+ var high=Math.max(...days.map(x=>x.high)),hi=days.findIndex(x=>x.high===high);
+ if(hi<15)return skip("고점 전 자료 부족");
+ var low=Math.min(...days.slice(0,hi).map(x=>x.low));
+ if(high<=low)return skip("상승파동 미확인");
  var f382=low+(high-low)*0.382,f236=low+(high-low)*0.236;
  var nearest=Math.abs(close-f382)<=Math.abs(close-f236)?"0.382":"0.236",level=nearest==="0.382"?f382:f236;
  var near=Math.abs(close-level)/level<=0.03,nearMA=Math.abs(close-ma)/ma<=0.04;
- var prev=days.at(-2),bounce=close>+last.open&&(!prev||close>=+prev.close);
+ var prev=days.at(-2),bounce=number(last.open)>0&&close>+last.open&&(!prev||close>=+prev.close);
  var vol=days.slice(-20).map(x=>Number(x.volume)||0),last5=vol.slice(-5),prev15=vol.slice(0,-5);
  var five=last5.reduce((a,b)=>a+b,0)/last5.length,previous=prev15.reduce((a,b)=>a+b,0)/prev15.length;
- var dryVolume=previous>0&&five<=previous*0.8;
- var signal=near&&nearMA&&dryVolume&&bounce?"하단·20선 반등 관찰":near&&nearMA?"피보·20선 근접":near?"피보 하단 근접":"관찰 대기";
- return {close,ma,low,high,f382,f236,zero:low,nearest,near,nearMA,bounce,dryVolume,signal,
+ var dryVolume=days.slice(-20).every(x=>number(x.volume)>0)&&previous>0&&five<=previous*0.8;
+ var signal=close<ma?"20일선 이탈":near&&nearMA&&dryVolume&&bounce?"하단·20선 반등 관찰":near&&nearMA?"피보·20선 근접":near?"피보 하단 근접":"관찰 대기";
+ return {...base,close,ma,low,high,f382,f236,zero:low,nearest,near,nearMA,bounce,dryVolume,signal,
   asof:last.date,below:close<ma,source:"일봉 공급 데이터"};
 }
 function memberData(t){
@@ -263,13 +279,13 @@ function detail(t){
  var sub=element("div","member-head");sub.appendChild(element("h3","", "과거 주도종목 · 피보나치 확인"));node.appendChild(sub);
  if(!t.leaders.length){node.appendChild(element("p","hint","당시 주도종목 기록 없음."));return}
  var wrap=element("div","table-wrap"),table=element("table");table.style.minWidth="540px";
- var head=element("tr");["종목","당시 등장","피보나치 0.382 / 0.236 / 0","20일선"].forEach(x=>head.appendChild(element("th","",x)));table.appendChild(head);
+ var head=element("tr");["종목","당시 등장","종가","0.382","0.236","0","20일선","상태 · 기준일"].forEach(x=>head.appendChild(element("th","",x)));table.appendChild(head);
  t.leaders.slice(0,5).forEach(s=>{
   var r=element("tr"),p=priceAnalysis(s.code);r.appendChild(element("td","",s.name+" ("+s.code+")"));r.appendChild(element("td","",s.days+"회"));
-  r.appendChild(element("td","",p?"종가 "+Math.round(p.close).toLocaleString()+" / "+[p.f382,p.f236,p.zero].map(x=>Math.round(x).toLocaleString()).join(" · "):"미계산"));
-  r.appendChild(element("td","",p?p.signal+" · "+p.asof:"가격 자료 없음"));table.appendChild(r)
+  for(let v of [p?.close,p?.f382,p?.f236,p?.zero,p?.ma])r.appendChild(element("td","num",v==null?"—":Math.round(v).toLocaleString()));
+  r.appendChild(element("td","",p?p.signal+(p.below&&p.asof===anchor&&!p.signal.includes("이탈")?" · 20선 이탈":"")+" · "+p.asof:"가격 자료 없음"));table.appendChild(r)
  });wrap.appendChild(table);node.appendChild(wrap);
- node.appendChild(element("p","hint","실제 일봉 미연동 시 피보나치와 20일선은 계산하지 않음. 위 목록은 매수 신호가 아님."));
+ node.appendChild(element("p","hint","최근 1년 최고가 이전 최저가 기준 · 피보 최소 60일 · 20일선은 종가 20개부터 별도 계산. 위 목록은 매수 신호가 아님."));
 }
 document.querySelectorAll("[data-month]").forEach(b=>b.addEventListener("click",()=>{
  months=Number(b.dataset.month);document.querySelectorAll("[data-month]").forEach(x=>x.classList.toggle("active",x===b));result();
@@ -279,7 +295,7 @@ document.querySelectorAll("[data-group]").forEach(b=>b.addEventListener("click",
 }));
 Promise.all([
  fetch("./data/history.json?ts="+Date.now(),{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("history HTTP "+r.status);return r.json()}),
- fetch("./data/prices.json?ts="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():{stocks:{}}).catch(()=>({stocks:{}}))
+ fetch("./data/prices.json?ts="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():Promise.reject()).catch(()=>({stocks:{},error:true}))
 ]).then(([h,p])=>{db=h||{days:{}};prices=p||{stocks:{}};result()}).catch(err=>{
  $("status").textContent="데이터 불러오기 실패";$("candidates").textContent="GitHub에 게시된 history.json을 확인해 줘. "+err.message;
 });
